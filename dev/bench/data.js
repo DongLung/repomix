@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797459576152,
+  "lastUpdate": 1797719126181,
   "repoUrl": "https://github.com/DongLung/repomix",
   "entries": {
     "Repomix Performance": [
@@ -4995,6 +4995,51 @@ window.BENCHMARK_DATA = {
             "range": "±13",
             "unit": "ms",
             "extra": "Median of 20 runs\nQ1: 926ms, Q3: 939ms\nAll times: 915, 921, 922, 924, 925, 926, 926, 927, 931, 931, 933, 933, 934, 935, 937, 939, 939, 947, 956, 1053ms"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "dll@g-mail.nsysu.edu.tw",
+            "name": "DongLung",
+            "username": "DongLung"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0c4f9f271c85862ddfea703f511a6ce3185e358c",
+          "message": "Merge branch 'yamadashy:main' into main",
+          "timestamp": "2026-12-20T06:14:31+08:00",
+          "tree_id": "d250e074101bd76cf3ea40d22e424f092a978bf9",
+          "url": "https://github.com/DongLung/repomix/commit/0c4f9f271c85862ddfea703f511a6ce3185e358c"
+        },
+        "date": 1797719125617,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Repomix Pack (macOS)",
+            "value": 789,
+            "range": "±89",
+            "unit": "ms",
+            "extra": "Median of 30 runs\nQ1: 727ms, Q3: 816ms\nAll times: 684, 698, 699, 703, 706, 722, 723, 727, 735, 749, 750, 758, 758, 780, 788, 789, 791, 799, 802, 806, 809, 811, 816, 827, 849, 856, 871, 890, 959, 1089ms"
+          },
+          {
+            "name": "Repomix Pack (Linux)",
+            "value": 760,
+            "range": "±15",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 752ms, Q3: 767ms\nAll times: 745, 747, 750, 751, 751, 752, 753, 757, 758, 759, 760, 762, 763, 765, 766, 767, 769, 789, 797, 874ms"
+          },
+          {
+            "name": "Repomix Pack (Windows)",
+            "value": 1090,
+            "range": "±7",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 1088ms, Q3: 1095ms\nAll times: 1078, 1083, 1084, 1085, 1087, 1088, 1089, 1089, 1089, 1089, 1090, 1092, 1094, 1094, 1095, 1095, 1097, 1098, 1101, 1107ms"
           }
         ]
       }
