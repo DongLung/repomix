@@ -90,7 +90,7 @@ JavaScript設定ファイルはTypeScriptと同様に機能し、`defineConfig`�
 
 | オプション                        | 説明                                                                                                                         | デフォルト値           |
 |----------------------------------|------------------------------------------------------------------------------------------------------------------------------|------------------------|
-| `input.maxFileSize`              | 処理する最大ファイルサイズ（バイト）。これより大きいファイルはスキップされます。大きなバイナリファイルやデータファイルを除外するのに便利です | `50000000`            |
+| `input.maxFileSize`              | 処理する最大ファイルサイズ（バイト）。これより大きいファイルはスキップされます。大きなバイナリファイルやデータファイルを除外するのに便利です | `52428800`            |
 | `input.processors`               | `{ pattern, command, timeout?, onError? }`エントリの順序付き配列で、パッキング前に外部コマンドを実行してマッチしたファイルを変換します（例：JSON→TOON）。最初にマッチしたglobが優先されます。任意のコマンドを実行するため、ローカルCLI実行時(および`--remote-trust-config`を指定したリモートリポジトリ)でのみ実行されます。[ファイルプロセッサー](#ファイルプロセッサー)を参照してください | 未設定                 |
 | `output.filePath`                | 出力ファイル名。XML、Markdown、プレーンテキスト形式をサポートしています                                                      | `"repomix-output.xml"` |
 | `output.style`                   | 出力形式（`xml`、`markdown`、`json`、`plain`）。各形式はAIツールに応じて異なる利点があります                                        | `"xml"`                |
@@ -124,7 +124,7 @@ JavaScript設定ファイルはTypeScriptと同様に機能し、`defineConfig`�
 | `ignore.useDefaultPatterns`      | デフォルトの除外パターン（node_modules、.gitなど）を使用するかどうか                                                       | `true`                 |
 | `ignore.customPatterns`          | 追加の除外パターン（[globパターン](https://github.com/mrmlnc/fast-glob?tab=readme-ov-file#pattern-syntax)を使用）          | `[]`                   |
 | `security.enableSecurityCheck`   | Secretlintを使用して機密情報を検出するセキュリティチェックを実行するかどうか                                               | `true`                 |
-| `tokenCount.encoding`            | OpenAI互換のトークンカウントエンコーディング（GPT-4oの場合は`o200k_base`、GPT-4/3.5の場合は`cl100k_base`）。[gpt-tokenizer](https://github.com/nicolo-ribaudo/gpt-tokenizer)を使用。 | `"o200k_base"`         |
+| `tokenCount.encoding`            | OpenAI互換のトークンカウントエンコーディング（GPT-4oの場合は`o200k_base`、GPT-4/3.5の場合は`cl100k_base`）。[gpt-tokenizer](https://github.com/niieani/gpt-tokenizer)を使用。 | `"o200k_base"`         |
 
 設定ファイルは[JSON5](https://json5.org/)構文をサポートしており、以下が可能です：
 - コメント（単一行および複数行）
@@ -156,7 +156,7 @@ JavaScript設定ファイルはTypeScriptと同様に機能し、`defineConfig`�
 {
   "$schema": "https://repomix.com/schemas/latest/schema.json",
   "input": {
-    "maxFileSize": 50000000,
+    "maxFileSize": 52428800,
     // "processors": [
     //   { "pattern": "**/*.json", "command": "npx @toon-format/cli {file}" }
     // ]
