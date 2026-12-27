@@ -5,6 +5,77 @@ import { createMockConfig } from '../../testing/testUtils.js';
 const compress = (content: string, filePath: string) => parseFile(content, filePath, createMockConfig());
 
 describe('parseFile signatures', () => {
+  describe.each(['ts', 'js'])('same-line functions in .%s', (extension) => {
+    test.each(['const outer = () =>', 'function outer()', 'export const outer = () =>'])(
+      'omits inner statements from %s',
+      async (signature) => {
+        const source = `${signature} { initialize(); const inner = () => 1; }`;
+        expect(await compress(source, `a.${extension}`)).toBe(signature);
+      },
+    );
+
+    test('keeps a method starting on the last row of another signature', async () => {
+      const source = 'class A {\n  a(\n    x\n  ) { const y = x; } b() {}\n}';
+      expect(await compress(source, `a.${extension}`)).toContain('b()');
+    });
+
+    test('keeps adjacent methods without a variable declaration', async () => {
+      const param = extension === 'ts' ? 'x: number' : 'x';
+      const source = `class A {\n  a() { return 1; } b(${param}) { return x; }\n}`;
+      expect(await compress(source, `a.${extension}`)).toContain(`a() { return 1; } b(${param})`);
+    });
+  });
+
+  test.each(['ts', 'tsx'])('keeps an arrow after a non-function declarator in .%s', async (extension) => {
+    const source = 'const flag = true,\n  load = (id: number) => id';
+    expect(await compress(source, `a.${extension}`)).toBe('const flag = true,\n⋮----\nload = (id: number)');
+  });
+
+  test('keeps later arrows in a single TypeScript declaration', async () => {
+    const source = `const first = (x: number) => {
+  return x;
+},
+second = (y: number) => {
+  return y;
+};`;
+    expect(await compress(source, 'a.ts')).toBe('const first = (x: number) =>\n⋮----\nsecond = (y: number) =>');
+  });
+
+  test('keeps an overload name on the line after function', async () => {
+    const output = await compress('function\nread(x: string): string\nfunction read(x: string) { return x; }', 'a.ts');
+    expect(output).toContain('read(x: string): string');
+  });
+
+  describe.each(['ts', 'js'])('curried arrows in .%s', (extension) => {
+    const typed =
+      extension === 'ts' ? 'export const typed: Middleware' : '/** @type {Middleware} */\nexport const typed';
+    test.each([
+      [`${typed} = (store) => (next) => (action) =>`, '{ return next(action); }'],
+      ['const load = (id) => async (dispatch) =>', '{ await dispatch(id); }'],
+      ['const send = (store) =>\n  (next) =>\n    (action) =>', '{ return next(action); }'],
+      ['const add = (a) => (b) =>', 'a + b;'],
+    ])('keeps all parameters in %s', async (signature, body) => {
+      expect(await compress(`${signature} ${body}`, `a.${extension}`)).toBe(signature);
+    });
+  });
+
+  describe.each(['tsx', 'jsx', 'js'])('JSX comments in .%s', (extension) => {
+    const signature = 'const Card = (view = <div>{/* note */}</div>) =>';
+    const trailing = 'const value = 1; // note';
+    test.each([
+      ['<div>\n  {/* note */}\n</div>', '{/* note */}'],
+      ['<div>\n  {/* first\n   second */}\n</div>', '{/* first\n   second */}'],
+      ['<div>\n  <p>error</p> {/* note */}\n</div>', ''],
+      ['<input ref={r} /* note */ onChange={update} />', ''],
+      ['<input ref={r}\n  // note\n  onChange={update} />', '// note'],
+      ['const Card = () => <div>{/* a long comment beside the signature */}</div>', 'const Card = () =>'],
+      [`${signature} null`, signature],
+      [trailing, trailing],
+    ])('compresses %s', async (source, expected) => {
+      expect(await compress(source, `view.${extension}`)).toBe(expected);
+    });
+  });
+
   describe('TypeScript classes', () => {
     test('keeps braces in type parameters and heritage before the class body', async () => {
       expect(await compress('class C<T extends {id: string}> {\n  x = 1;\n}\n', 'a.ts')).toBe(
@@ -50,6 +121,11 @@ describe('parseFile signatures', () => {
   });
 
   describe('Python definitions', () => {
+    test('keeps decorated Python headers with CRLF line endings', async () => {
+      const header = '@route(\r\n    "/items",\r\n)\r\ndef items(\r\n    x: int,\r\n)';
+      expect(await compress(`${header}:\r\n    pass\r\n`, 'a.py')).toBe(header);
+    });
+
     test('keeps functions whose signature spans several lines', async () => {
       const source = [
         'class A:',

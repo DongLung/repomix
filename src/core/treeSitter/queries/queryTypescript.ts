@@ -1,12 +1,8 @@
-export const queryTypescript = `
-(import_statement
-  (import_clause (identifier) @name.reference.module)) @definition.import
+import { queryModuleStatements } from './queryJavascript.js';
 
-(import_statement
-  (import_clause
-    (named_imports
-      (import_specifier
-        name: (identifier) @name.reference.module))) @definition.import)
+export const queryTypescript = `
+${queryModuleStatements}
+(import_alias) @definition.import
 
 (comment) @comment
 
@@ -27,12 +23,6 @@ export const queryTypescript = `
 
 (interface_declaration
   name: (type_identifier) @name.definition.interface) @definition.interface
-
-(type_annotation
-  (type_identifier) @name.reference.type) @reference.type
-
-(new_expression
-  constructor: (identifier) @name.reference.class) @reference.class
 
 (function_declaration
   name: (identifier) @name.definition.function) @definition.function

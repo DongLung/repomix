@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   type FileManipulator,
   getFileManipulator,
+  rtrimLines,
   supportedCommentExtensions,
 } from '../../../src/core/file/fileManipulate.js';
 
@@ -37,6 +38,7 @@ const markerArb = fc.constantFrom(
   'a',
   'url(',
   ')',
+  '<?php ',
   '<script>',
   '</script>',
   '<style>',
@@ -57,6 +59,36 @@ const contentArb = fc
 const countLf = (s: string): number => s.split('\n').length - 1;
 const toLf = (s: string): string => s.replace(/\r\n/g, '\n');
 
+test('rtrimLines matches trimming each LF-delimited line independently', () => {
+  const whitespace = fc.constantFrom(
+    ' ',
+    '\t',
+    '\n',
+    '\r',
+    '\r\n',
+    '\v',
+    '\f',
+    '\u2028',
+    '\u2029',
+    '\uFEFF',
+    '\u00A0',
+    '\u3000',
+    '\u2003',
+  );
+  const part = fc.oneof(whitespace, whitespace, fc.string({ unit: 'binary', maxLength: 6 }));
+  fc.assert(
+    fc.property(fc.array(part), (parts) => {
+      const content = parts.join('');
+      expect(rtrimLines(content)).toBe(
+        content
+          .split('\n')
+          .map((line) => line.trimEnd())
+          .join('\n'),
+      );
+    }),
+  );
+});
+
 describe('removeComments (property)', () => {
   describe.each(supportedCommentExtensions)('%s', (ext) => {
     const manipulator = manipulatorFor(ext);
@@ -69,9 +101,7 @@ describe('removeComments (property)', () => {
       );
     });
 
-    // The php strip-comments profile does not end a `//` comment at a CRLF line break, so
-    // `//\r\n` keeps the comment. That is in @repomix/strip-comments, not in repomix.
-    test.skipIf(ext === '.php')('gives the same result for CRLF input as for LF input', () => {
+    test('gives the same result for CRLF input as for LF input', () => {
       fc.assert(
         fc.property(contentArb, (content) => {
           // Lone CRs are dropped so the LF and CRLF variants differ only in line breaks.
