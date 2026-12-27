@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798323767260,
+  "lastUpdate": 1798410183405,
   "repoUrl": "https://github.com/DongLung/repomix",
   "entries": {
     "Repomix Performance": [
@@ -5427,6 +5427,135 @@ window.BENCHMARK_DATA = {
             "range": "±223",
             "unit": "ms",
             "extra": "Median of 20 runs\nQ1: 2667ms, Q3: 2890ms\nAll times: 2516, 2524, 2546, 2594, 2612, 2667, 2745, 2786, 2795, 2799, 2824, 2840, 2866, 2873, 2878, 2890, 2900, 2901, 2915, 3160ms\nRunner: AMD EPYC 7763 64-Core Processor                 x4\nRuntime: bun 1.5.0\nBun/Node: 0.73 (Node median 3848ms on the same runner)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "dll@g-mail.nsysu.edu.tw",
+            "name": "DongLung",
+            "username": "DongLung"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e0bac06122a24e471a6f3f6ae72d1c5ab8e9c5b0",
+          "message": "Merge branch 'yamadashy:main' into main",
+          "timestamp": "2026-12-28T06:14:46+08:00",
+          "tree_id": "199f543db40c076804b2fd9cf084ed9d69b493e4",
+          "url": "https://github.com/DongLung/repomix/commit/e0bac06122a24e471a6f3f6ae72d1c5ab8e9c5b0"
+        },
+        "date": 1798410182804,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Repomix Pack (macOS)",
+            "value": 923,
+            "range": "±289",
+            "unit": "ms",
+            "extra": "Median of 30 runs\nQ1: 805ms, Q3: 1094ms\nAll times: 651, 712, 735, 743, 747, 785, 789, 805, 815, 834, 860, 870, 871, 879, 918, 923, 946, 955, 958, 971, 977, 1010, 1094, 1120, 1128, 1130, 1175, 1244, 1267, 1358ms\nRunner: Apple M1 (Virtual) x3\nRuntime: node v26.15.1"
+          },
+          {
+            "name": "Repomix Pack --compress (macOS)",
+            "value": 2656,
+            "range": "±479",
+            "unit": "ms",
+            "extra": "Median of 30 runs\nQ1: 2463ms, Q3: 2942ms\nAll times: 2264, 2268, 2271, 2311, 2313, 2332, 2458, 2463, 2477, 2480, 2497, 2535, 2555, 2569, 2572, 2656, 2663, 2758, 2758, 2774, 2798, 2939, 2942, 2984, 2992, 3060, 3064, 3097, 3246, 3568ms\nRunner: Apple M1 (Virtual) x3\nRuntime: node v26.15.1"
+          },
+          {
+            "name": "Repomix Pack --style json (macOS)",
+            "value": 954,
+            "range": "±231",
+            "unit": "ms",
+            "extra": "Median of 30 runs\nQ1: 835ms, Q3: 1066ms\nAll times: 741, 745, 806, 816, 822, 824, 827, 835, 848, 892, 908, 909, 923, 943, 950, 954, 985, 993, 999, 1013, 1017, 1051, 1066, 1076, 1077, 1110, 1153, 1243, 1272, 1384ms\nRunner: Apple M1 (Virtual) x3\nRuntime: node v26.15.1"
+          },
+          {
+            "name": "Repomix Pack [Bun] (macOS)",
+            "value": 727,
+            "range": "±223",
+            "unit": "ms",
+            "extra": "Median of 30 runs\nQ1: 620ms, Q3: 843ms\nAll times: 484, 551, 557, 577, 581, 605, 605, 620, 633, 634, 642, 658, 669, 701, 722, 727, 752, 758, 762, 766, 776, 802, 843, 855, 918, 923, 928, 954, 1022, 1023ms\nRunner: Apple M1 (Virtual) x3\nRuntime: bun 1.5.0\nBun/Node: 0.79 (Node median 923ms on the same runner)"
+          },
+          {
+            "name": "Repomix Pack --compress [Bun] (macOS)",
+            "value": 2097,
+            "range": "±389",
+            "unit": "ms",
+            "extra": "Median of 30 runs\nQ1: 1919ms, Q3: 2308ms\nAll times: 1465, 1748, 1757, 1771, 1803, 1842, 1883, 1919, 1935, 1942, 1951, 1963, 1991, 2004, 2062, 2097, 2137, 2174, 2208, 2224, 2252, 2252, 2308, 2370, 2423, 2531, 2568, 2639, 2804, 2962ms\nRunner: Apple M1 (Virtual) x3\nRuntime: bun 1.5.0\nBun/Node: 0.79 (Node median 2656ms on the same runner)"
+          },
+          {
+            "name": "Repomix Pack (Linux)",
+            "value": 473,
+            "range": "±7",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 469ms, Q3: 476ms\nAll times: 466, 467, 468, 468, 468, 469, 469, 471, 472, 473, 473, 473, 473, 473, 475, 476, 479, 481, 481, 543ms\nRunner: Intel(R) Xeon(R) 6975P-C x4\nRuntime: node v26.15.1"
+          },
+          {
+            "name": "Repomix Pack --compress (Linux)",
+            "value": 1760,
+            "range": "±67",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 1729ms, Q3: 1796ms\nAll times: 1645, 1650, 1690, 1703, 1725, 1729, 1737, 1740, 1743, 1758, 1760, 1770, 1771, 1780, 1789, 1796, 1800, 1807, 1845, 1985ms\nRunner: Intel(R) Xeon(R) 6975P-C x4\nRuntime: node v26.15.1"
+          },
+          {
+            "name": "Repomix Pack --style json (Linux)",
+            "value": 490,
+            "range": "±5",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 486ms, Q3: 491ms\nAll times: 480, 482, 484, 484, 485, 486, 486, 488, 489, 490, 490, 490, 490, 490, 491, 491, 493, 495, 512, 581ms\nRunner: Intel(R) Xeon(R) 6975P-C x4\nRuntime: node v26.15.1"
+          },
+          {
+            "name": "Repomix Pack [Bun] (Linux)",
+            "value": 411,
+            "range": "±8",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 406ms, Q3: 414ms\nAll times: 398, 399, 404, 405, 406, 406, 406, 406, 409, 410, 411, 411, 412, 413, 414, 414, 415, 415, 419, 424ms\nRunner: Intel(R) Xeon(R) 6975P-C x4\nRuntime: bun 1.5.0\nBun/Node: 0.87 (Node median 473ms on the same runner)"
+          },
+          {
+            "name": "Repomix Pack --compress [Bun] (Linux)",
+            "value": 1487,
+            "range": "±65",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 1452ms, Q3: 1517ms\nAll times: 1386, 1404, 1407, 1415, 1440, 1452, 1466, 1471, 1479, 1480, 1487, 1496, 1498, 1501, 1512, 1517, 1519, 1534, 1566, 1701ms\nRunner: Intel(R) Xeon(R) 6975P-C x4\nRuntime: bun 1.5.0\nBun/Node: 0.84 (Node median 1760ms on the same runner)"
+          },
+          {
+            "name": "Repomix Pack (Windows)",
+            "value": 912,
+            "range": "±17",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 903ms, Q3: 920ms\nAll times: 879, 884, 896, 897, 901, 903, 904, 906, 908, 909, 912, 915, 916, 916, 917, 920, 926, 928, 932, 937ms\nRunner: INTEL(R) XEON(R) PLATINUM 8573C x4\nRuntime: node v26.15.1"
+          },
+          {
+            "name": "Repomix Pack --compress (Windows)",
+            "value": 2927,
+            "range": "±102",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 2876ms, Q3: 2978ms\nAll times: 2710, 2833, 2844, 2858, 2863, 2876, 2888, 2909, 2922, 2926, 2927, 2931, 2943, 2947, 2948, 2978, 3002, 3009, 3009, 3062ms\nRunner: INTEL(R) XEON(R) PLATINUM 8573C x4\nRuntime: node v26.15.1"
+          },
+          {
+            "name": "Repomix Pack --style json (Windows)",
+            "value": 943,
+            "range": "±18",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 932ms, Q3: 950ms\nAll times: 916, 920, 921, 923, 927, 932, 935, 935, 936, 942, 943, 946, 947, 947, 948, 950, 954, 956, 959, 967ms\nRunner: INTEL(R) XEON(R) PLATINUM 8573C x4\nRuntime: node v26.15.1"
+          },
+          {
+            "name": "Repomix Pack [Bun] (Windows)",
+            "value": 847,
+            "range": "±22",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 836ms, Q3: 858ms\nAll times: 825, 826, 827, 828, 828, 836, 838, 842, 843, 846, 847, 849, 850, 854, 857, 858, 859, 860, 863, 864ms\nRunner: INTEL(R) XEON(R) PLATINUM 8573C x4\nRuntime: bun 1.5.0\nBun/Node: 0.93 (Node median 912ms on the same runner)"
+          },
+          {
+            "name": "Repomix Pack --compress [Bun] (Windows)",
+            "value": 2430,
+            "range": "±53",
+            "unit": "ms",
+            "extra": "Median of 20 runs\nQ1: 2391ms, Q3: 2444ms\nAll times: 2300, 2364, 2377, 2377, 2379, 2391, 2398, 2408, 2424, 2429, 2430, 2431, 2434, 2436, 2437, 2444, 2456, 2462, 2472, 2475ms\nRunner: INTEL(R) XEON(R) PLATINUM 8573C x4\nRuntime: bun 1.5.0\nBun/Node: 0.83 (Node median 2927ms on the same runner)"
           }
         ]
       }
