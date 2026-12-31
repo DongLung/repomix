@@ -20,6 +20,7 @@ export const configFr = defineConfig({
             { text: 'Pour commencer', link: '/fr/guide/' },
             { text: 'Installation', link: '/fr/guide/installation' },
             { text: 'Utilisation de base', link: '/fr/guide/usage' },
+            { text: 'Comment fonctionne Repomix', link: '/fr/guide/how-it-works' },
             { text: 'Exemples de prompts', link: '/fr/guide/prompt-examples' },
             { text: "Cas d'Usage", link: '/fr/guide/use-cases' },
             { text: 'FAQ et dépannage', link: '/fr/guide/faq' },
@@ -34,6 +35,7 @@ export const configFr = defineConfig({
             { text: 'Configuration', link: '/fr/guide/configuration' },
             { text: 'Instructions personnalisées', link: '/fr/guide/custom-instructions' },
             { text: 'Traitement des dépôts GitHub', link: '/fr/guide/remote-repository-processing' },
+            { text: 'Monorepos et grands dépôts', link: '/fr/guide/monorepos' },
             { text: 'Suppression des commentaires', link: '/fr/guide/comment-removal' },
             { text: 'Compression de code', link: '/fr/guide/code-compress' },
             { text: 'Sécurité', link: '/fr/guide/security' },
@@ -42,11 +44,13 @@ export const configFr = defineConfig({
         {
           text: 'Avancé',
           items: [
+            { text: 'Utilisation avec les agents de code', link: '/fr/guide/coding-agents' },
             { text: 'Serveur MCP', link: '/fr/guide/mcp-server' },
             { text: 'Plugins Claude Code', link: '/fr/guide/claude-code-plugins' },
             { text: "Génération d'Agent Skills", link: '/fr/guide/agent-skills-generation' },
             { text: 'Repomix Explorer Skill', link: '/fr/guide/repomix-explorer-skill' },
             { text: 'GitHub Actions', link: '/fr/guide/github-actions' },
+            { text: 'Scripts et CI', link: '/fr/guide/scripting-and-ci' },
             {
               text: 'Utiliser Repomix comme bibliothèque',
               link: '/fr/guide/development/using-repomix-as-a-library',

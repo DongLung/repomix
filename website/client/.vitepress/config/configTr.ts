@@ -20,6 +20,7 @@ export const configTr = defineConfig({
             { text: 'Başlarken', link: '/tr/guide/' },
             { text: 'Kurulum', link: '/tr/guide/installation' },
             { text: 'Temel Kullanım', link: '/tr/guide/usage' },
+            { text: 'Repomix Nasıl Çalışır?', link: '/tr/guide/how-it-works' },
             { text: 'Prompt Örnekleri', link: '/tr/guide/prompt-examples' },
             { text: 'Kullanım Senaryoları', link: '/tr/guide/use-cases' },
             { text: 'SSS ve sorun giderme', link: '/tr/guide/faq' },
@@ -34,6 +35,7 @@ export const configTr = defineConfig({
             { text: 'Yapılandırma', link: '/tr/guide/configuration' },
             { text: 'Özel Talimatlar', link: '/tr/guide/custom-instructions' },
             { text: 'GitHub Deposu İşleme', link: '/tr/guide/remote-repository-processing' },
+            { text: "Monorepo'lar ve Büyük Depolar", link: '/tr/guide/monorepos' },
             { text: 'Yorum Kaldırma', link: '/tr/guide/comment-removal' },
             { text: 'Kod Sıkıştırma', link: '/tr/guide/code-compress' },
             { text: 'Güvenlik', link: '/tr/guide/security' },
@@ -42,11 +44,13 @@ export const configTr = defineConfig({
         {
           text: 'Gelişmiş',
           items: [
+            { text: 'Kodlama Ajanlarıyla Kullanma', link: '/tr/guide/coding-agents' },
             { text: 'MCP Sunucusu', link: '/tr/guide/mcp-server' },
             { text: 'Claude Code Eklentileri', link: '/tr/guide/claude-code-plugins' },
             { text: 'Agent Becerileri Oluşturma', link: '/tr/guide/agent-skills-generation' },
             { text: 'Repomix Explorer Becerisi', link: '/tr/guide/repomix-explorer-skill' },
             { text: 'GitHub Actions', link: '/tr/guide/github-actions' },
+            { text: 'Betikler ve CI', link: '/tr/guide/scripting-and-ci' },
             {
               text: "Repomix'i Kütüphane Olarak Kullanma",
               link: '/tr/guide/development/using-repomix-as-a-library',

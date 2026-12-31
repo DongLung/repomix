@@ -20,6 +20,7 @@ export const configId = defineConfig({
             { text: 'Memulai', link: '/id/guide/' },
             { text: 'Instalasi', link: '/id/guide/installation' },
             { text: 'Penggunaan Dasar', link: '/id/guide/usage' },
+            { text: 'Cara Kerja Repomix', link: '/id/guide/how-it-works' },
             { text: 'Contoh Prompt', link: '/id/guide/prompt-examples' },
             { text: 'Kasus Penggunaan', link: '/id/guide/use-cases' },
             { text: 'FAQ dan Pemecahan Masalah', link: '/id/guide/faq' },
@@ -34,6 +35,7 @@ export const configId = defineConfig({
             { text: 'Konfigurasi', link: '/id/guide/configuration' },
             { text: 'Instruksi Khusus', link: '/id/guide/custom-instructions' },
             { text: 'Pemrosesan Repositori GitHub', link: '/id/guide/remote-repository-processing' },
+            { text: 'Monorepo dan Repositori Besar', link: '/id/guide/monorepos' },
             { text: 'Penghapusan Komentar', link: '/id/guide/comment-removal' },
             { text: 'Kompresi Kode', link: '/id/guide/code-compress' },
             { text: 'Keamanan', link: '/id/guide/security' },
@@ -42,11 +44,13 @@ export const configId = defineConfig({
         {
           text: 'Lanjutan',
           items: [
+            { text: 'Menggunakan Repomix dengan Agen Coding', link: '/id/guide/coding-agents' },
             { text: 'Server MCP', link: '/id/guide/mcp-server' },
             { text: 'Plugin Claude Code', link: '/id/guide/claude-code-plugins' },
             { text: 'Pembuatan Agent Skills', link: '/id/guide/agent-skills-generation' },
             { text: 'Repomix Explorer Skill', link: '/id/guide/repomix-explorer-skill' },
             { text: 'GitHub Actions', link: '/id/guide/github-actions' },
+            { text: 'Skrip dan CI', link: '/id/guide/scripting-and-ci' },
             {
               text: 'Menggunakan Repomix sebagai Library',
               link: '/id/guide/development/using-repomix-as-a-library',

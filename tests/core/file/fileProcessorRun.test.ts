@@ -7,7 +7,7 @@ import {
   runProcessorCommand,
 } from '../../../src/core/file/fileProcessorRun.js';
 import type { RawFile } from '../../../src/core/file/fileTypes.js';
-import { logger } from '../../../src/shared/logger.js';
+import { logger, repomixLogLevels } from '../../../src/shared/logger.js';
 import { createTempDir } from '../../testing/tempDir.js';
 import { createMockConfig } from '../../testing/testUtils.js';
 
@@ -23,6 +23,8 @@ describe('fileProcessorRun', () => {
     { path: 'a.json', content: '{"a":1}' },
     { path: 'b.ts', content: 'const b = 1;' },
   ];
+  const processorUrl = 'https://verify-user@example.invalid/x?token=verify-value';
+  const maskedUrl = 'https://***@example.invalid/x?token=***';
 
   describe('applyFileProcessors gating', () => {
     it('returns files unchanged when the gate is off, even with processors configured', async () => {
@@ -198,25 +200,107 @@ describe('fileProcessorRun', () => {
       ).rejects.toThrow(/File processor failed for "a\.json"/);
     });
 
-    it('falls back to original content and warns when onError is "skip"', async () => {
+    const skipConfig = createMockConfig({
+      enableFileProcessors: true,
+      input: { processors: [{ pattern: '**/*.json', command: 'tool {file}', timeout: 1234, onError: 'skip' }] },
+    });
+
+    const expectSkippedFailure = async (error: Error, reason: string) => {
+      const result = await applyFileProcessors(rawFiles, '/root', skipConfig, () => {}, {
+        runProcessorCommand: vi.fn().mockRejectedValue(error),
+      });
+      expect(result).toEqual(rawFiles);
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        `File processor for "a.json" failed (${reason}), using original content. Run with --verbose for command output.`,
+      );
+    };
+
+    it.each([
+      [{ code: 3 }, 'exit code 3'],
+      [{ code: 1 }, 'exit code 1'],
+      [{ signal: 'SIGTERM' }, 'signal SIGTERM'],
+      [{ killed: true, signal: 'SIGKILL' }, 'timed out after 1234ms'],
+      [{ code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }, 'output exceeded 64 MiB'],
+      [{ code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', killed: true }, 'output exceeded 64 MiB'],
+      [{ code: 127 }, 'command not found'],
+      [
+        {
+          code: 1,
+          stderr: "'tool' is not recognized as an internal or external command,\r\noperable program or batch file.",
+        },
+        'command not found',
+      ],
+      [{}, 'unknown error'],
+      [{ stderr: '' }, 'command failed'],
+    ])('warns once and keeps the original content on skip for %j', async (fields, reason) => {
+      const error = Object.assign(new Error('Command failed: tool /tmp/file\nfile contents'), {
+        stderr: 'file contents',
+        ...fields,
+      });
+      await expectSkippedFailure(error, reason);
+    });
+
+    it.each([
+      ['ENOSPC', "ENOSPC: no space left on device, open '/tmp/0.json'"],
+      ['ENOENT', "ENOENT: no such file or directory, open '/tmp/0.json'"],
+      ['E2BIG', 'spawn E2BIG'],
+    ])('reports %s when writing the temp file or spawning the shell fails', async (code, message) => {
+      await expectSkippedFailure(Object.assign(new Error(message), { code }), message);
+    });
+
+    it('keeps the spawn error when the working directory is missing', async () => {
+      const missing = path.join(await createTempDir('repomix-proc-test-'), 'missing');
+      expect(await applyFileProcessors(rawFiles, missing, skipConfig)).toEqual(rawFiles);
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/failed \(spawn .*ENOENT\),/));
+    });
+
+    it('omits the command even when an exec error has no status or stderr', async () => {
+      const cmd = 'tool /tmp/file';
+      await expectSkippedFailure(Object.assign(new Error(`could not run ${cmd}`), { cmd }), 'command failed');
+    });
+
+    it('redacts and bounds a multiline error without a process exit or stderr', async () => {
+      const message = `cannot use https://verify-user@example.invalid/x?token=value\r\n${'x'.repeat(600)}`;
+      await expectSkippedFailure(
+        new Error(message),
+        'cannot use https://***@example.invalid/x?token=*** '.padEnd(500, 'x'),
+      );
+    });
+
+    it('logs the command and capped stderr once per skipped file at debug level, redacting URLs before truncation', async () => {
+      vi.spyOn(logger, 'getLogLevel').mockReturnValue(repomixLogLevels.DEBUG);
+      const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {});
+      const command = 'tool "https://example.invalid/?token=command-value" {file}';
       const config = createMockConfig({
         enableFileProcessors: true,
-        input: { processors: [{ pattern: '**/*.json', command: 'toon {file}', onError: 'skip' }] },
+        input: { processors: [{ pattern: '**/*', command, onError: 'skip' }] },
       });
-      const runProcessorCommandMock = vi.fn().mockRejectedValue(new Error('boom'));
+      const makeStderr = (content: string) =>
+        `${content}\n${'x'.repeat(470)} https://long-credential-value@example.invalid/${'y'.repeat(500)}`;
 
-      const result = await applyFileProcessors([{ path: 'a.json', content: '{"a":1}' }], '/root', config, () => {}, {
-        runProcessorCommand: runProcessorCommandMock,
+      const result = await applyFileProcessors(rawFiles, '/root', config, () => {}, {
+        runProcessorCommand: async ({ content }) => {
+          const stderr = makeStderr(content);
+          throw Object.assign(new Error(`Command failed: ${command}\n${stderr}`), { code: 3, stderr });
+        },
       });
 
-      expect(result).toEqual([{ path: 'a.json', content: '{"a":1}' }]);
-      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('using original content'));
+      expect(result).toEqual(rawFiles);
+      expect(logger.warn).toHaveBeenCalledTimes(2);
+      expect(debug).toHaveBeenCalledTimes(2);
+      for (const file of rawFiles) {
+        expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining(`"${file.path}" failed (exit code 3)`));
+        expect(debug).toHaveBeenCalledWith(
+          '  Command: tool "https://example.invalid/?token=***" {file}\n' +
+            `  Stderr: ${makeStderr(file.content).replace('long-credential-value', '***').slice(0, 500)}`,
+        );
+      }
     });
 
     it('throws when a processor command is missing the {file} placeholder', async () => {
       const config = createMockConfig({
         enableFileProcessors: true,
-        input: { processors: [{ pattern: '**/*.json', command: 'toon' }] },
+        input: { processors: [{ pattern: '**/*.json', command: `toon ${processorUrl}` }] },
       });
       const runProcessorCommandMock = vi.fn();
 
@@ -224,7 +308,7 @@ describe('fileProcessorRun', () => {
         applyFileProcessors([{ path: 'a.json', content: '{}' }], '/root', config, () => {}, {
           runProcessorCommand: runProcessorCommandMock,
         }),
-      ).rejects.toThrow(/must contain the \{file\} placeholder/);
+      ).rejects.toThrow(`must contain the {file} placeholder.\n  Command: toon ${maskedUrl}`);
       expect(runProcessorCommandMock).not.toHaveBeenCalled();
     });
 
@@ -361,55 +445,96 @@ describe('fileProcessorRun', () => {
       expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('produced empty output'));
     });
 
-    it('includes the command stderr in the failure message', async () => {
-      const config = createMockConfig({
-        enableFileProcessors: true,
-        input: { processors: [{ pattern: '**/*.json', command: 'toon {file}' }] },
-      });
-      const runProcessorCommandMock = vi
-        .fn()
-        .mockRejectedValue(Object.assign(new Error('Command failed'), { stderr: 'boom detail from tool' }));
-
-      await expect(
-        applyFileProcessors([{ path: 'a.json', content: '{}' }], '/root', config, () => {}, {
-          runProcessorCommand: runProcessorCommandMock,
-        }),
-      ).rejects.toThrow(/boom detail from tool/);
-    });
-
-    it('reports a timeout distinctly in the failure message', async () => {
+    const failProcessor = (error: unknown) => {
       const config = createMockConfig({
         enableFileProcessors: true,
         input: { processors: [{ pattern: '**/*.json', command: 'toon {file}', timeout: 1234 }] },
       });
-      // execFile marks a timed-out process as killed.
-      const runProcessorCommandMock = vi
-        .fn()
-        .mockRejectedValue(Object.assign(new Error('Command failed'), { killed: true }));
+      return applyFileProcessors(rawFiles, '/root', config, () => {}, {
+        runProcessorCommand: vi.fn().mockRejectedValue(error),
+      });
+    };
 
-      await expect(
-        applyFileProcessors([{ path: 'a.json', content: '{}' }], '/root', config, () => {}, {
-          runProcessorCommand: runProcessorCommandMock,
-        }),
-      ).rejects.toThrow(/timed out after 1234ms/);
+    const commandFailure = (stderr: string) =>
+      Object.assign(new Error(`Command failed: /bin/sh -c toon /tmp/0.json\n${stderr}`), { code: 3, stderr });
+
+    it('reports the configured command, exit code and stderr once in fail mode', async () => {
+      await expect(failProcessor(commandFailure('line one\n  line two\n'))).rejects.toMatchObject({
+        name: 'RepomixError',
+        message:
+          'File processor failed for "a.json".\n' +
+          '  Pattern: **/*.json\n' +
+          '  Command: toon {file}\n' +
+          '  Error: exit code 3\n' +
+          '  Stderr: line one\n  line two\n' +
+          '  Set "onError": "skip" on this processor to fall back to the original content instead.',
+      });
     });
 
-    it('reports a stdout-overflow distinctly in the failure message', async () => {
+    it('masks URLs in the fatal command and stderr while passing the original command to the processor', async () => {
+      const command = `tool --url "${processorUrl}" {file}`;
       const config = createMockConfig({
         enableFileProcessors: true,
-        input: { processors: [{ pattern: '**/*.json', command: 'toon {file}' }] },
+        input: { processors: [{ pattern: '**/*.json', command }] },
       });
-      const runProcessorCommandMock = vi
-        .fn()
-        .mockRejectedValue(
-          Object.assign(new Error('Command failed'), { killed: true, code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }),
-        );
+      const run = vi.fn().mockRejectedValue(commandFailure(`failed to reach ${processorUrl}`));
 
       await expect(
-        applyFileProcessors([{ path: 'a.json', content: '{}' }], '/root', config, () => {}, {
-          runProcessorCommand: runProcessorCommandMock,
-        }),
-      ).rejects.toThrow(/output exceeded the .* limit/);
+        applyFileProcessors(rawFiles, '/root', config, () => {}, { runProcessorCommand: run }),
+      ).rejects.toThrow(
+        `  Command: tool --url "${maskedUrl}" {file}\n  Error: exit code 3\n  Stderr: failed to reach ${maskedUrl}\n`,
+      );
+      expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ command }));
+    });
+
+    it('masks a URL repeated in an unexpected error with no exit status or stderr', async () => {
+      await expect(failProcessor(new Error(`cannot use ${processorUrl}`))).rejects.toThrow(`cannot use ${maskedUrl}`);
+    });
+
+    it('only marks stderr as truncated when it exceeds the limit', async () => {
+      const limit = 'x'.repeat(500);
+      await expect(failProcessor(commandFailure(limit))).rejects.toMatchObject({
+        message: expect.stringContaining(`  Stderr: ${limit}\n  Set`),
+      });
+      await expect(failProcessor(commandFailure(`${limit}tail`))).rejects.toMatchObject({
+        message: expect.stringContaining(
+          `  Stderr: ${limit}\n  Stderr truncated after 500 characters. Run with --verbose to see the full output.\n  Set`,
+        ),
+      });
+    });
+
+    it('shows all stderr with --verbose without repeating it in the stack trace', async () => {
+      vi.spyOn(logger, 'getLogLevel').mockReturnValue(repomixLogLevels.DEBUG);
+      const stderr = `first line\n${'x'.repeat(500)}\nlast line`;
+      await expect(failProcessor(commandFailure(stderr))).rejects.toMatchObject({
+        message: expect.stringContaining(`  Stderr: ${stderr}\n  Set`),
+        stack: expect.not.stringContaining('first line'),
+      });
+    });
+
+    it.each([
+      [{ killed: true, signal: 'SIGKILL' }, 'timed out after 1234ms'],
+      [{ code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }, 'output exceeded 64 MiB'],
+      [{ signal: 'SIGTERM' }, 'signal SIGTERM'],
+      [{ code: 127 }, 'command not found'],
+      [{ code: 3 }, 'exit code 3'],
+    ])('reports %j without the raw exec message when stderr is empty', async (fields, reason) => {
+      const error = Object.assign(new Error('Command failed: /bin/sh -c toon /tmp/0.json'), fields);
+      await expect(failProcessor(error)).rejects.toMatchObject({
+        message: expect.stringContaining(`  Error: ${reason}\n  Set`),
+      });
+    });
+
+    it.each([new Error('unexpected failure'), Object.assign(new Error('spawn /bin/sh ENOENT'), { code: 'ENOENT' })])(
+      'keeps the original message when there is no exit status or stderr: %s',
+      async (error) => {
+        await expect(failProcessor(error)).rejects.toThrow(error.message);
+      },
+    );
+
+    it('keeps stderr even if the command timed out', async () => {
+      const error = Object.assign(new Error('Command failed'), { killed: true, stderr: 'stalled' });
+      await expect(failProcessor(error)).rejects.toThrow('timed out after 1234ms\n  Stderr: stalled');
     });
 
     it('removes the temp directory after processing', async () => {
@@ -437,7 +562,7 @@ describe('fileProcessorRun', () => {
       const tempDir = await createTempDir('repomix-proc-test-');
       const tempFilePath = path.join(tempDir, '0-a.json');
       const execFileAsyncMock = vi.fn().mockResolvedValue({ stdout: 'transformed output', stderr: '' });
-      const deps = { execFileAsync: execFileAsyncMock } as unknown as Parameters<typeof runProcessorCommand>[1];
+      const deps = { execFileAsync: execFileAsyncMock, platform: process.platform };
 
       const result = await runProcessorCommand(
         {
@@ -466,7 +591,7 @@ describe('fileProcessorRun', () => {
       const tempDir = await createTempDir('repomix-proc-test-');
       const tempFilePath = path.join(tempDir, '0-a.json');
       const execFileAsyncMock = vi.fn().mockResolvedValue({ stdout: 'out', stderr: '' });
-      const deps = { execFileAsync: execFileAsyncMock } as unknown as Parameters<typeof runProcessorCommand>[1];
+      const deps = { execFileAsync: execFileAsyncMock, platform: process.platform };
 
       await runProcessorCommand(
         { command: 'diff {file} {file}', content: 'x', tempFilePath, timeout: 5000, cwd: tempDir },
@@ -477,6 +602,46 @@ describe('fileProcessorRun', () => {
       expect(commandArg).not.toContain('{file}');
       // Both placeholders replaced with the temp path.
       expect(commandArg.match(/0-a\.json/g)).toHaveLength(2);
+    });
+
+    it.each([
+      ['npx tool {file}', '"npx tool "{file}""'],
+      ['tool {file} | findstr "x"', '"tool "{file}" | findstr "x""'],
+      ['"C:\\Program Files\\tool.exe" {file}', '""C:\\Program Files\\tool.exe" "{file}""'],
+      ['""C:\\Program Files\\tool.exe" {file}"', '""C:\\Program Files\\tool.exe" "{file}""'],
+      ['""C:\\Program Files\\tool.exe" {file}" ', '""C:\\Program Files\\tool.exe" "{file}"" '],
+    ])('passes one outer pair of quotes to cmd.exe for %j', async (command, expected) => {
+      const cwd = await createTempDir('repomix-proc-test-');
+      const tempFilePath = path.join(cwd, 'input file.txt');
+      const execFileAsync = vi.fn().mockResolvedValue({ stdout: 'out' });
+
+      await runProcessorCommand(
+        { command, content: 'x', tempFilePath, timeout: 5000, cwd },
+        { execFileAsync, platform: 'win32' },
+      );
+
+      const [shell, args, options] = execFileAsync.mock.calls[0];
+      expect(shell).toBe(process.env.ComSpec || 'cmd.exe');
+      expect(args).toEqual(['/d', '/s', '/c', expected.replace('{file}', tempFilePath)]);
+      expect(options.windowsVerbatimArguments).toBe(true);
+    });
+
+    it('runs a quoted executable with a quoted argument and {file} last', async () => {
+      const cwd = await createTempDir('repomix-proc-test-');
+      const nodeDir = path.join(cwd, 'Node tools');
+      // A directory junction needs no special privileges on Windows.
+      await fs.symlink(path.dirname(process.execPath), nodeDir, 'junction');
+      const nodePath = path.join(nodeDir, path.basename(process.execPath));
+      const script = "process.stdout.write(process.argv[1] + require('node:fs').readFileSync(process.argv[2], 'utf8'))";
+
+      const result = await runProcessorCommand({
+        command: `"${nodePath}" -e "${script}" "two words: " {file}`,
+        content: 'hello',
+        tempFilePath: path.join(cwd, 'input file.txt'),
+        timeout: 10000,
+        cwd,
+      });
+      expect(result).toBe('two words: hello');
     });
 
     // Real-shell tests exercise the execFile wiring the mocked tests can't (exit codes,
@@ -546,15 +711,25 @@ describe('fileProcessorRun', () => {
   });
 
   describe('logFileProcessorStatus', () => {
-    it('logs active processors when enabled', () => {
+    it('shows every active command at startup and masks only URL credentials', () => {
+      const plainCommand = 'tool --name "two words" {file} | format --url https://example.invalid/x?ref=main';
       const config = createMockConfig({
         enableFileProcessors: true,
-        input: { processors: [{ pattern: '**/*.json', command: 'toon {file}' }] },
+        input: {
+          processors: [
+            { pattern: '**/*.json', command: plainCommand },
+            { pattern: '**/*.ts', command: `tool --url "${processorUrl}" {file} | format` },
+          ],
+        },
       });
 
       logFileProcessorStatus(config);
 
-      expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('1 file processor(s) active'));
+      expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('2 file processor(s) active'));
+      expect(logger.log).toHaveBeenCalledWith(expect.stringContaining(`**/*.json → ${plainCommand}`));
+      expect(logger.log).toHaveBeenCalledWith(
+        expect.stringContaining(`**/*.ts → tool --url "${maskedUrl}" {file} | format`),
+      );
       expect(logger.note).not.toHaveBeenCalled();
     });
 

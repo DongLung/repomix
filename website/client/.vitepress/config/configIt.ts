@@ -20,6 +20,7 @@ export const configIt = defineConfig({
             { text: 'Per Iniziare', link: '/it/guide/' },
             { text: 'Installazione', link: '/it/guide/installation' },
             { text: 'Utilizzo Base', link: '/it/guide/usage' },
+            { text: 'Come funziona Repomix', link: '/it/guide/how-it-works' },
             { text: 'Esempi di Prompt', link: '/it/guide/prompt-examples' },
             { text: "Casi d'Uso", link: '/it/guide/use-cases' },
             { text: 'FAQ e risoluzione dei problemi', link: '/it/guide/faq' },
@@ -34,6 +35,7 @@ export const configIt = defineConfig({
             { text: 'Configurazione', link: '/it/guide/configuration' },
             { text: 'Istruzioni Personalizzate', link: '/it/guide/custom-instructions' },
             { text: 'Elaborazione Repository Remoti', link: '/it/guide/remote-repository-processing' },
+            { text: 'Monorepo e repository grandi', link: '/it/guide/monorepos' },
             { text: 'Rimozione Commenti', link: '/it/guide/comment-removal' },
             { text: 'Compressione Codice', link: '/it/guide/code-compress' },
             { text: 'Sicurezza', link: '/it/guide/security' },
@@ -42,11 +44,13 @@ export const configIt = defineConfig({
         {
           text: 'Avanzato',
           items: [
+            { text: 'Uso con agenti di programmazione', link: '/it/guide/coding-agents' },
             { text: 'Server MCP', link: '/it/guide/mcp-server' },
             { text: 'Plugin Claude Code', link: '/it/guide/claude-code-plugins' },
             { text: 'Generazione Agent Skills', link: '/it/guide/agent-skills-generation' },
             { text: 'Repomix Explorer Skill', link: '/it/guide/repomix-explorer-skill' },
             { text: 'GitHub Actions', link: '/it/guide/github-actions' },
+            { text: 'Script e CI', link: '/it/guide/scripting-and-ci' },
             {
               text: 'Utilizzare Repomix come Libreria',
               link: '/it/guide/development/using-repomix-as-a-library',

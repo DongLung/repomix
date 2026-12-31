@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { type ExecException, execFile } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,10 +7,11 @@ import { promisify } from 'node:util';
 import { minimatch } from 'minimatch';
 import pc from 'picocolors';
 import type { FileProcessor, RepomixConfigMerged } from '../../config/configSchema.js';
-import { RepomixError } from '../../shared/errorHandle.js';
-import { logger } from '../../shared/logger.js';
+import { getErrorMessage, RepomixError } from '../../shared/errorHandle.js';
+import { logger, repomixLogLevels } from '../../shared/logger.js';
 import { toPosixPath } from '../../shared/pathUtils.js';
 import type { WrappedProgressCallback } from '../../shared/progressCallback.js';
+import { redactProcessorCommand, redactUrl } from '../../shared/urlRedact.js';
 import type { RawFile } from './fileTypes.js';
 
 const execFileAsync = promisify(execFile);
@@ -24,6 +25,7 @@ export const DEFAULT_FILE_PROCESSOR_TIMEOUT_MS = 60_000;
 // hard-fails on larger transformed output; raise it and surface overflow as a
 // clear processor error instead.
 const FILE_PROCESSOR_MAX_BUFFER = 64 * 1024 * 1024;
+const FILE_PROCESSOR_STDERR_LIMIT = 500;
 
 // Limit concurrent external processes so a large repo does not spawn a process
 // storm. These are external processes (not CPU-bound workers), so the exact
@@ -47,8 +49,8 @@ export interface RunProcessorCommandParams {
  * sanitized temp path is ever substituted, but tmp directories can legitimately
  * contain spaces, so quoting is still required.
  */
-const quoteForShell = (targetPath: string): string => {
-  if (process.platform === 'win32') {
+const quoteForShell = (targetPath: string, isWindows: boolean): string => {
+  if (isWindows) {
     // cmd.exe: wrap in double quotes. Temp paths never contain `"`.
     return `"${targetPath}"`;
   }
@@ -66,20 +68,25 @@ const quoteForShell = (targetPath: string): string => {
  */
 export const runProcessorCommand = async (
   params: RunProcessorCommandParams,
-  deps = { execFileAsync },
+  deps = { execFileAsync, platform: process.platform },
 ): Promise<string> => {
   const { command, content, tempFilePath, timeout, cwd } = params;
 
   await fs.writeFile(tempFilePath, content, 'utf8');
 
-  const resolvedCommand = command.replaceAll(FILE_PLACEHOLDER, quoteForShell(tempFilePath));
+  const isWindows = deps.platform === 'win32';
+  const resolvedCommand = command.replaceAll(FILE_PLACEHOLDER, quoteForShell(tempFilePath, isWindows));
 
   // Use the shell as the binary and pass the command via -c/-/c so pipes, npx,
   // and other shell features work. Only our quoted temp path is interpolated;
   // the command template itself comes from trusted (gated) config.
-  const isWindows = process.platform === 'win32';
   const shell = isWindows ? process.env.ComSpec || 'cmd.exe' : '/bin/sh';
-  const shellArgs = isWindows ? ['/d', '/s', '/c', resolvedCommand] : ['-c', resolvedCommand];
+  // cmd.exe /s /c strips the first and last quotes when the command starts with a quote.
+  // Supply an outer pair like Node's shell: true, unless the user already wrapped a quoted executable.
+  const alreadyWrapped = command.startsWith('""') && command.trimEnd().endsWith('"');
+  const shellArgs = isWindows
+    ? ['/d', '/s', '/c', alreadyWrapped ? resolvedCommand : `"${resolvedCommand}"`]
+    : ['-c', resolvedCommand];
 
   const { stdout } = await deps.execFileAsync(shell, shellArgs, {
     cwd,
@@ -101,24 +108,75 @@ export const runProcessorCommand = async (
   return stdout;
 };
 
-/**
- * Turn a raw exec failure into a human-readable cause, distinguishing a timeout
- * and a stdout-overflow from an ordinary non-zero exit so the error message is
- * actionable.
- */
-const describeProcessorError = (error: unknown, timeout: number): string => {
-  const err = error as (NodeJS.ErrnoException & { killed?: boolean; stderr?: string }) | undefined;
-  if (err?.killed && err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
-    return `output exceeded the ${FILE_PROCESSOR_MAX_BUFFER}-byte limit`;
+const getProcessorFailureReason = (error: unknown, timeout: number): string | undefined => {
+  const { code, killed, signal, stderr, cmd } = (error ?? {}) as ExecException;
+  if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+    return `output exceeded ${FILE_PROCESSOR_MAX_BUFFER / (1024 * 1024)} MiB`;
   }
-  // execFile kills the process (default signal, or SIGKILL here) when `timeout` elapses.
-  if (err?.killed) {
+  if (killed) {
     return `timed out after ${timeout}ms`;
   }
-  const base = error instanceof Error ? error.message : String(error);
-  // Surface the command's stderr (capped) so a non-zero exit is diagnosable.
-  const stderr = typeof err?.stderr === 'string' ? err.stderr.trim() : '';
-  return stderr ? `${base}\n  Stderr: ${stderr.slice(0, 500)}` : base;
+  if (signal) {
+    return `signal ${signal}`;
+  }
+  // sh uses 127. cmd.exe uses 1 for many errors, so require its diagnostic too.
+  const missingInCmd =
+    code === 1 &&
+    typeof stderr === 'string' &&
+    /^'.+' is not recognized as an internal or external command\b/i.test(stderr);
+  if (code === 127 || missingInCmd) {
+    return 'command not found';
+  }
+  if (typeof code === 'number') {
+    return `exit code ${code}`;
+  }
+
+  // A temp file write or shell spawn can fail before there is a process exit.
+  // ENOENT here can mean a missing directory or shell, not a missing processor.
+  if (stderr || error == null) {
+    return undefined;
+  }
+  const message = getErrorMessage(error);
+  // execFile can embed the entire command and its output in the message.
+  if (message.startsWith('Command failed:') || (cmd && message.includes(cmd))) {
+    return 'command failed';
+  }
+  return redactUrl(message);
+};
+
+const createProcessorError = (
+  filePath: string,
+  processor: FileProcessor,
+  timeout: number,
+  error: unknown,
+): RepomixError => {
+  const err = (error ?? {}) as ExecException;
+  const verbose = logger.getLogLevel() >= repomixLogLevels.DEBUG;
+  const stderr = typeof err.stderr === 'string' ? redactUrl(err.stderr) : '';
+  const reason = getProcessorFailureReason(error, timeout);
+  const summary = `File processor failed for "${filePath}".`;
+  const lines = [summary, `  Pattern: ${processor.pattern}`, `  Command: ${redactProcessorCommand(processor.command)}`];
+  if (reason) {
+    lines.push(`  Error: ${reason}`);
+  }
+  if (stderr) {
+    const truncated = !verbose && stderr.length > FILE_PROCESSOR_STDERR_LIMIT;
+    const output = truncated ? stderr.slice(0, FILE_PROCESSOR_STDERR_LIMIT) : stderr;
+    lines.push(`  Stderr: ${output.endsWith('\n') ? output.slice(0, -1) : output}`);
+    if (truncated) {
+      lines.push(
+        `  Stderr truncated after ${FILE_PROCESSOR_STDERR_LIMIT} characters. Run with --verbose to see the full output.`,
+      );
+    }
+  }
+  lines.push('  Set "onError": "skip" on this processor to fall back to the original content instead.');
+
+  const failure = new RepomixError(lines.join('\n'));
+  // The verbose CLI also prints the stack. Keep its frames without replaying stderr.
+  if (verbose && failure.stack) {
+    failure.stack = failure.stack.replace(failure.message, () => summary);
+  }
+  return failure;
 };
 
 /**
@@ -144,7 +202,7 @@ const validateProcessors = (processors: FileProcessor[]): void => {
     if (!processor.command.includes(FILE_PLACEHOLDER)) {
       throw new RepomixError(
         `Invalid file processor for pattern "${processor.pattern}": command must contain the ${FILE_PLACEHOLDER} placeholder.\n` +
-          `  Command: ${processor.command}`,
+          `  Command: ${redactProcessorCommand(processor.command)}`,
       );
     }
   }
@@ -271,20 +329,28 @@ export const applyFileProcessors = async (
         }
         result = { ...rawFile, content };
       } catch (error) {
-        const message = describeProcessorError(error, timeout);
         if (onError !== 'skip') {
           aborted = true;
-          throw new RepomixError(
-            `File processor failed for "${rawFile.path}".\n` +
-              `  Pattern: ${processor.pattern}\n` +
-              `  Command: ${processor.command}\n` +
-              `  Error: ${message}\n` +
-              `  Set "onError": "skip" on this processor to fall back to the original content instead.`,
+          throw createProcessorError(rawFile.path, processor, timeout, error);
+        }
+        const reason =
+          getProcessorFailureReason(error, timeout)
+            ?.replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, FILE_PROCESSOR_STDERR_LIMIT) || 'unknown error';
+        const verbose = logger.getLogLevel() >= repomixLogLevels.DEBUG;
+        const hint = verbose ? '' : ' Run with --verbose for command output.';
+        logger.warn(
+          `File processor for ${JSON.stringify(rawFile.path)} failed (${reason}), using original content.${hint}`,
+        );
+        if (verbose) {
+          const err = (error ?? {}) as ExecException;
+          const stderr =
+            typeof err.stderr === 'string' ? redactUrl(err.stderr.trim()).slice(0, FILE_PROCESSOR_STDERR_LIMIT) : '';
+          logger.debug(
+            `  Command: ${redactProcessorCommand(processor.command)}${stderr ? `\n  Stderr: ${stderr}` : ''}`,
           );
         }
-        logger.warn(
-          `File processor for "${rawFile.path}" failed, using original content (onError: "skip"): ${message}`,
-        );
         result = rawFile;
         skipped = true;
       } finally {
@@ -341,7 +407,7 @@ export const logFileProcessorStatus = (config: RepomixConfigMerged): void => {
   if (config.enableFileProcessors) {
     logger.log(pc.cyan(`⚙️  ${processors.length} file processor(s) active:`));
     for (const processor of processors) {
-      logger.log(pc.dim(`   ${processor.pattern} → ${processor.command}`));
+      logger.log(pc.dim(`   ${processor.pattern} → ${redactProcessorCommand(processor.command)}`));
     }
   } else {
     logger.note(

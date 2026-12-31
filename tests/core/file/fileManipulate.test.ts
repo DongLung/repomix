@@ -713,6 +713,12 @@ describe('fileManipulate', () => {
       expected: '{#-- note --#}\nselect 1',
     },
     {
+      name: 'SQL removes block and line comments but keeps executable comments, hints and strings',
+      ext: '.sql',
+      input: "/*! SET @x = 1 */; /* block */\nSELECT /*+ MAX_EXECUTION_TIME(1000) */ '/* literal */'; -- line",
+      expected: "/*! SET @x = 1 */;\nSELECT /*+ MAX_EXECUTION_TIME(1000) */ '/* literal */';",
+    },
+    {
       name: 'Swift comment removal',
       ext: '.swift',
       input: `
@@ -1341,11 +1347,22 @@ a: "x
     expect(removeComments?.(input)).toBe(`<style>${rule}\n</style>\n<style lang="less">${rule}\n</style>`);
   });
 
+  test('Sass comments include indented lines and end when indentation returns', () => {
+    const input = '// Disabled\n  color: red\n/* Notes\n  More details\nbody\n  color: blue';
+    expect(getCommentRemover('style.sass')?.(input)).toBe('\n\n\n\nbody\n  color: blue');
+  });
+
+  test('SCSS keeps indented code after a line comment', () => {
+    const input = '// Theme\n  body { color: blue; }';
+    expect(getCommentRemover('style.scss')?.(input)).toBe('\n  body { color: blue; }');
+  });
+
   describe('SCSS, Sass and Less keep unquoted url() values', () => {
     // These profiles have real `//` line comments, so an unquoted `url(http://...)` used to
     // be cut at its `//` together with the rest of the line.
     test.each(['.scss', '.sass', '.less'])('keeps absolute and protocol-relative URLs in %s', (ext) => {
       const removeComments = getCommentRemover(`test${ext}`);
+      expect(removeComments?.('--cdn-url: https://example.org')).toBe('--cdn-url: https://example.org');
       const input = [
         '.a { background: url(http://example.com/a.png); } // trailing',
         '.b { background: url( https://example.com/b.png ) no-repeat; }',
